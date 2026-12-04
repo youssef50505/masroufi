@@ -132,3 +132,52 @@ export function sanitizeExpenses(raw: unknown): Expense[] {
   }
   return out;
 }
+
+// ---- Budgets ----
+
+/** Monthly budget per category, in piasters. A missing key means no budget. */
+export type Budgets = Partial<Record<CategoryId, number>>;
+
+export type BudgetState = 'ok' | 'warn' | 'over';
+
+export interface BudgetStatus {
+  category: Category;
+  budget: number;
+  spent: number;
+  /** spent / budget, can exceed 1 */
+  ratio: number;
+  state: BudgetState;
+}
+
+export const WARN_RATIO = 0.8;
+
+/** Status for every category that has a budget. Over means spent is greater than the budget. */
+export function budgetStatuses(expenses: Expense[], budgets: Budgets): BudgetStatus[] {
+  const spentBy = new Map<CategoryId, number>();
+  for (const e of expenses) spentBy.set(e.category, (spentBy.get(e.category) ?? 0) + e.piasters);
+  const out: BudgetStatus[] = [];
+  for (const c of CATEGORIES) {
+    const budget = budgets[c.id];
+    if (!budget || budget <= 0) continue;
+    const spent = spentBy.get(c.id) ?? 0;
+    const ratio = spent / budget;
+    const state: BudgetState = spent > budget ? 'over' : ratio >= WARN_RATIO ? 'warn' : 'ok';
+    out.push({ category: c, budget, spent, ratio, state });
+  }
+  return out;
+}
+
+export function sanitizeBudgets(raw: unknown): Budgets {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return {};
+  const ids = new Set<string>(CATEGORIES.map((c) => c.id));
+  const out: Budgets = {};
+  for (const [k, v] of Object.entries(raw as Record<string, unknown>)) {
+    if (ids.has(k) && typeof v === 'number' && Number.isSafeInteger(v) && v > 0) out[k as CategoryId] = v;
+  }
+  return out;
+}
+
+/** Replace the expense with the same id, keeping its position. Unknown ids leave the list unchanged. */
+export function updateExpense(expenses: Expense[], updated: Expense): Expense[] {
+  return expenses.map((e) => (e.id === updated.id ? updated : e));
+}

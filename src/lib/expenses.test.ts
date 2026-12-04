@@ -62,3 +62,42 @@ test('sanitize drops corrupt rows', () => {
   assert.deepEqual(out, [good]);
   assert.deepEqual(sanitizeExpenses('x'), []);
 });
+
+import { budgetStatuses, sanitizeBudgets, updateExpense } from './expenses.ts';
+
+test('budget statuses: ok, warn at 80%, over only above budget', () => {
+  const list = [e('1', 7000, 'food', '2026-12-01'), e('2', 9000, 'bills', '2026-12-01'), e('3', 12000, 'fun', '2026-12-01')];
+  const s = budgetStatuses(list, { food: 10000, bills: 10000, fun: 10000, health: 5000 });
+  const by = Object.fromEntries(s.map((x) => [x.category.id, x]));
+  assert.equal(by.food.state, 'ok');
+  assert.equal(by.bills.state, 'warn');
+  assert.equal(by.fun.state, 'over');
+  assert.equal(by.health.spent, 0);
+  assert.equal(by.health.state, 'ok');
+  assert.equal(budgetStatuses(list, {}).length, 0);
+});
+
+test('exactly at budget is warn, not over', () => {
+  const s = budgetStatuses([e('1', 10000, 'food', '2026-12-01')], { food: 10000 });
+  assert.equal(s[0].state, 'warn');
+  assert.equal(s[0].ratio, 1);
+});
+
+test('exactly 80% is warn, just below is ok', () => {
+  assert.equal(budgetStatuses([e('1', 8000, 'food', '2026-12-01')], { food: 10000 })[0].state, 'warn');
+  assert.equal(budgetStatuses([e('1', 7999, 'food', '2026-12-01')], { food: 10000 })[0].state, 'ok');
+});
+
+test('sanitizeBudgets drops bad entries', () => {
+  assert.deepEqual(sanitizeBudgets({ food: 5000, nope: 1, bills: -1, fun: 'x', health: 1.5 }), { food: 5000 });
+  assert.deepEqual(sanitizeBudgets(null), {});
+  assert.deepEqual(sanitizeBudgets([1]), {});
+});
+
+test('updateExpense replaces by id and keeps order', () => {
+  const a = e('a', 100, 'food', '2026-12-01');
+  const b = e('b', 200, 'food', '2026-12-02');
+  const out = updateExpense([a, b], { ...a, piasters: 999, note: 'x' });
+  assert.deepEqual(out.map((x) => [x.id, x.piasters]), [['a', 999], ['b', 200]]);
+  assert.deepEqual(updateExpense([a, b], e('zzz', 1, 'food', '2026-12-01')), [a, b]);
+});

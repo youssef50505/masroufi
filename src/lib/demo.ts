@@ -19,3 +19,6 @@ export function demoExpenses(today: Date = new Date()): Expense[] {
     return { id: `demo-${i}`, piasters, category, note, date: `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}` };
   });
 }
+
+/** Sample budgets matching the demo expenses: one near the limit, one over. */
+export const demoBudgets = { food: 20000, bills: 100000, shopping: 60000, health: 50000 } as const;
