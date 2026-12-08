@@ -159,3 +159,56 @@ test('formatDate renders an ISO date as dd/mm/yyyy', () => {
   assert.equal(formatDate('2026-12-08'), '08/12/2026');
   assert.equal(formatDate('2026-01-31'), '31/01/2026');
 });
+
+test('demo data stays inside the current month on the first days of a month', () => {
+  for (const day of [1, 3, 6]) {
+    const today = new Date(2026, 11, day);
+    const rows = demoExpenses(today);
+    assert.equal(rows.length, 9, `day ${day}`);
+    assert.ok(rows.every((r) => monthKey(r.date) === '2026-12'), `day ${day} spilled into another month: ${rows.map((r) => r.date).join(',')}`);
+    assert.ok(rows.every((r) => r.date <= `2026-12-0${day}`), `day ${day}: a sample dated in the future`);
+    // the sample is supposed to show a budget that is close and one that is over
+    const states = budgetStatuses(rows, demoBudgets).map((s) => s.state);
+    assert.ok(states.includes('over'), `day ${day}: no over-budget category`);
+    assert.ok(states.includes('warn'), `day ${day}: no near-limit category`);
+  }
+});
+
+test('every Pressable is an announced button and every input has a label', async () => {
+  const { readFileSync } = await import('node:fs');
+  const source = readFileSync(new URL('../../App.tsx', import.meta.url), 'utf8');
+
+  // Opening tags of `<name ...>`, brace aware so `onPress={() => x}` does not end the tag.
+  const openingTags = (name: string): string[] => {
+    const tags: string[] = [];
+    let i = 0;
+    for (;;) {
+      i = source.indexOf('<' + name, i);
+      if (i === -1) break;
+      let depth = 0;
+      let j = i + name.length + 1;
+      for (; j < source.length; j++) {
+        const ch = source[j];
+        if (ch === '{') depth++;
+        else if (ch === '}') depth--;
+        else if (ch === '>' && depth === 0) break;
+      }
+      tags.push(source.slice(i, j + 1));
+      i = j;
+    }
+    return tags;
+  };
+
+  const buttons = openingTags('Pressable');
+  assert.ok(buttons.length >= 10, `found only ${buttons.length} Pressable tags`);
+  for (const tag of buttons) {
+    assert.match(tag, /accessibilityRole="button"/, `not an announced button: ${tag.slice(0, 90)}`);
+    assert.match(tag, /\bfocusable\b/, `not keyboard focusable: ${tag.slice(0, 90)}`);
+  }
+
+  const inputs = openingTags('TextInput');
+  assert.ok(inputs.length >= 3, `found only ${inputs.length} TextInput tags`);
+  for (const tag of inputs) {
+    assert.match(tag, /accessibilityLabel=/, `input without a screen-reader label: ${tag.slice(0, 90)}`);
+  }
+});

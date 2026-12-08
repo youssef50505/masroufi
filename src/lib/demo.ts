@@ -14,7 +14,10 @@ export function demoExpenses(today: Date = new Date()): Expense[] {
     [12500, 'food', 'سوبر ماركت', 6],
   ];
   return rows.map(([piasters, category, note, daysAgo], i) => {
-    const d = new Date(today.getFullYear(), today.getMonth(), today.getDate() - daysAgo);
+    // Stay inside the current month: on the first days of a month "6 days ago" would
+    // land in the previous one, and the sample would barely show up on the dashboard.
+    const day = Math.max(1, today.getDate() - daysAgo);
+    const d = new Date(today.getFullYear(), today.getMonth(), day);
     const p = (n: number) => String(n).padStart(2, '0');
     return { id: `demo-${i}`, piasters, category, note, date: `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}` };
   });

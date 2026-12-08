@@ -179,6 +179,7 @@ function AddSheet({ initial, onClose, onSave }: { initial: Expense | null; onClo
           onChangeText={setAmount}
           keyboardType="decimal-pad"
           placeholder="0.00"
+          accessibilityLabel="المبلغ بالجنيه"
           autoFocus
         />
         {invalid && <Text style={styles.error}>اكتب مبلغاً صحيحاً، مثل 125.50</Text>}
@@ -198,7 +199,7 @@ function AddSheet({ initial, onClose, onSave }: { initial: Expense | null; onClo
           ))}
         </View>
         <Text style={styles.label}>ملاحظة (اختياري)</Text>
-        <TextInput style={styles.input} value={note} onChangeText={setNote} placeholder="مثال: غداء" />
+        <TextInput style={styles.input} value={note} onChangeText={setNote} placeholder="مثال: غداء" accessibilityLabel="ملاحظة" />
         <View style={styles.sheetActions}>
           <Pressable
             accessibilityRole="button"
@@ -209,7 +210,7 @@ function AddSheet({ initial, onClose, onSave }: { initial: Expense | null; onClo
             onPress={() => piasters !== null && onSave({ id: initial?.id ?? newExpenseId(), piasters, category, note: note.trim(), date: initial?.date ?? todayISO() })}>
             <Text style={styles.primaryText}>حفظ</Text>
           </Pressable>
-          <Pressable style={styles.secondary} onPress={onClose}>
+          <Pressable accessibilityRole="button" focusable accessibilityLabel="إلغاء" style={styles.secondary} onPress={onClose}>
             <Text style={styles.secondaryText}>إلغاء</Text>
           </Pressable>
         </View>

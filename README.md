@@ -44,7 +44,7 @@ git clone https://github.com/youssef50505/masroufi.git
 cd masroufi
 npm ci
 npm run web          # http://localhost:8081
-npm test             # 20 unit tests (Node 22+)
+npm test             # 23 unit tests (Node 22+)
 npm run typecheck    # tsc --noEmit
 ```
 
