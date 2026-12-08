@@ -5,19 +5,19 @@
   "license": "MIT",
   "main": "index.ts",
   "dependencies": {
-    "@expo/metro-runtime": "~58.0.18",
+    "@expo/metro-runtime": "58.0.18",
     "@react-native-async-storage/async-storage": "2.2.0",
-    "expo": "~58.1.1",
-    "expo-status-bar": "~58.0.5",
-    "react": "19.3.0",
-    "react-dom": "19.3.0",
-    "react-native": "0.88.1",
-    "react-native-web": "^0.21.4"
+    "expo": "58.1.1",
+    "expo-status-bar": "58.0.5",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "react-native": "0.88.2",
+    "react-native-web": "0.21.4"
   },
   "devDependencies": {
-    "@types/node": "^26.6.11",
-    "@types/react": "~19.3.0",
-    "typescript": "~6.0.3"
+    "@types/node": "26.6.11",
+    "@types/react": "19.3.3",
+    "typescript": "7.0.2"
   },
   "scripts": {
     "start": "expo start",
@@ -26,7 +26,8 @@
     "web": "expo start --web",
     "test": "node --test \"src/**/*.test.ts\"",
     "typecheck": "tsc --noEmit",
-    "export:web": "expo export --platform web"
+    "export:web": "expo export --platform web",
+    "docker:build": "docker build -t masroufi ."
   },
   "private": true
 }

@@ -1,94 +1,88 @@
-<div align="center">
-
-# Masroufi — مصروفي
-
-**A simple Arabic expense tracker for your phone. Log what you spend in Egyptian pounds, see where the month went.**
+# مصروفي (Masroufi)
 
 [![CI](https://github.com/youssef50505/masroufi/actions/workflows/ci.yml/badge.svg)](https://github.com/youssef50505/masroufi/actions/workflows/ci.yml)
-[![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
-![Expo](https://img.shields.io/badge/Expo-React_Native-000020)
-![TypeScript](https://img.shields.io/badge/TypeScript-strict-3178c6)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
-[**Try it in your browser**](https://youssef50505.github.io/masroufi/)
+A small expense tracker for the Egyptian pound: log what you spend, see the month by category,
+and set a monthly budget per category. Built with Expo and React Native, so the same code runs
+on Android, iOS and the web.
 
-<img src="docs/screenshots/hero.png" alt="Masroufi: dashboard with category breakdown, add-expense sheet, and empty state" width="820">
-
-</div>
-
-## What is this?
-
-Masroufi (مصروفي, "my spending") answers one question: *where did my money go this month?*
-
-You add an expense in a few taps: amount, category, optional note. The app shows the month total, a colored breakdown by category, your monthly budgets, and the list of every expense. Tap an expense to edit it. Everything is stored on your phone. No account, no server, no internet needed.
+**Web demo:** https://youssef50505.github.io/masroufi/
 
 ## Screenshots
 
-<table>
-<tr>
-<td align="center"><img src="docs/screenshots/2-dashboard.png" width="250"><br>Month total and category breakdown</td>
-<td align="center"><img src="docs/screenshots/5-budgets.png" width="250"><br>Budgets with warnings</td>
-<td align="center"><img src="docs/screenshots/7-edit.png" width="250"><br>Edit an expense</td>
-</tr>
-<tr>
-<td align="center"><img src="docs/screenshots/3-add.png" width="250"><br>Add an expense</td>
-<td align="center"><img src="docs/screenshots/6-budget-edit.png" width="250"><br>Set budgets per category</td>
-<td align="center"><img src="docs/screenshots/4-invalid.png" width="250"><br>Input is validated</td>
-</tr>
-</table>
+Empty state, ready for a first expense:
+
+![The empty state](docs/screenshots/1-empty.png)
+
+A month of spending, with per-category budgets:
+
+![The dashboard with categories and budgets](docs/screenshots/2-dashboard.png)
+
+Adding an expense:
+
+![The new-expense sheet](docs/screenshots/3-add.png)
+
+Editing the monthly budgets:
+
+![The budget sheet](docs/screenshots/5-budgets.png)
 
 ## Features
 
-- Arabic right-to-left interface, amounts in Egyptian pounds (ج.م)
-- Seven categories with a color bar showing each one's share of the month
-- Monthly budget per category, with an amber warning at 80% and a red alert when you go over
-- Tap any expense to edit its amount, category or note
-- Month switcher to look back at earlier months
-- Accepts Arabic-Indic digits (١٢٥٫٥٠) and comma thousands separators
-- Money is stored as integer piasters, so sums are always exact (no 0.1 + 0.2 problems)
-- Works offline; data stays on the device (AsyncStorage)
-- Corrupt or tampered stored data is ignored instead of crashing the app
-- One tap loads sample data so you can explore a new install
+- Amounts are stored in piasters (integers), so totals never drift the way floating point does.
+- Arabic input: `١٢٥٫٥`, `125.5`, `1,250` and `1,250.75` all parse to the right amount.
+- Monthly budget per category with three states: ok, close to the limit (80%) and over.
+- Month by month navigation, category shares, and a delete/edit flow for every expense.
+- Everything is saved on the device with AsyncStorage; corrupt data is dropped on read instead of crashing.
+- Sample data button so a new user can see the app working in one tap.
+- Right-to-left Arabic layout, and every control has a screen-reader label and is keyboard focusable on the web.
 
-## Run it
-
-Requires Node.js 20 or newer.
+## Run locally
 
 ```bash
 git clone https://github.com/youssef50505/masroufi.git
 cd masroufi
-npm install
-npx expo start
+npm ci
+npm run web          # http://localhost:8081
+npm test             # 20 unit tests (Node 22+)
+npm run typecheck    # tsc --noEmit
 ```
 
-Then press `w` for the web version, or scan the QR code with the [Expo Go](https://expo.dev/go) app on your phone.
+## Production
 
-## Development
+The web build is a static bundle produced by Expo. `EXPO_BASE_URL` sets the path it is served
+from: `/masroufi` for GitHub Pages (the default) or `/` for a domain root or a container.
 
 ```bash
-npm test            # unit tests for the money and month logic (node:test)
-npm run typecheck   # TypeScript strict mode
-npm run export:web  # static web build into dist/
+EXPO_BASE_URL=/ npx expo export --platform web --output-dir dist
+python3 -m http.server 8000 --directory dist    # http://localhost:8000
 ```
 
-CI runs typecheck, tests and a web export on every push. Every push to `main` also publishes the web demo to GitHub Pages.
+Container (build stage runs the export, nginx serves it, health check included):
 
-### Project layout
-
-```
-App.tsx                 screens: dashboard, expense list, add sheet
-src/lib/expenses.ts     pure logic: parsing, formatting, totals, months, budgets, validation
-src/lib/expenses.test.ts
-src/lib/demo.ts         sample data
-src/storage.ts          AsyncStorage load/save (expenses and budgets)
-docs/screenshots/       README images (taken from the running web build)
+```bash
+docker build -t masroufi .
+docker run --rm -p 8080:8080 masroufi
+curl -fsS http://127.0.0.1:8080/healthz          # ok
+curl -s -o /dev/null -w '%{http_code}\n' http://127.0.0.1:8080/   # 200
 ```
 
-The logic lives in one dependency-free module on purpose: it is tested without a device and reused as is on every platform.
+The Android and iOS builds use the usual Expo commands (`npx expo run:android`,
+`npx expo run:ios`, or EAS Build). No secrets are needed: there is no server and no API key,
+and `.env.example` lists the only variable, `EXPO_BASE_URL`.
 
-## Roadmap
+## Project layout
 
-See [open issues](https://github.com/youssef50505/masroufi/issues): CSV export, charts across months, and a signed Android APK. Feedback is welcome in [Discussions](https://github.com/youssef50505/masroufi/discussions).
+| Path | Purpose |
+| --- | --- |
+| `App.tsx` | Screens, sheets and styles. |
+| `src/lib/expenses.ts` | Money parsing, totals, budgets and sanitising. Pure functions. |
+| `src/lib/demo.ts` | Sample data for the empty state. |
+| `src/storage.ts` | AsyncStorage read/write with corruption handling. |
+| `src/lib/expenses.test.ts` | Unit tests with `node:test`. |
+| `app.config.js` | Makes the web base path configurable. |
+| `Dockerfile`, `nginx.conf` | Production image for the web build. |
 
 ## License
 
-[MIT](LICENSE) © 2026 Youssef Hassan
+MIT, see [LICENSE](LICENSE).

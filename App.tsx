@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Pressable, SafeAreaView, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import {
-  CATEGORIES, budgetStatuses, categoryById, expensesInMonth, formatEGP, monthKey, monthLabel, parseAmountToPiasters,
+  CATEGORIES, budgetStatuses, categoryById, expensesInMonth, formatDate, formatEGP, monthKey, monthLabel, parseAmountToPiasters,
   shiftMonth, sortNewestFirst, updateExpense, todayISO, totalPiasters, totalsByCategory, type Budgets, type CategoryId, type Expense,
 } from './src/lib/expenses';
 import { demoBudgets, demoExpenses } from './src/lib/demo';
@@ -24,10 +24,13 @@ export default function App() {
 
   const update = useCallback((next: Expense[]) => {
     setExpenses(next);
-    saveExpenses(next);
+    saveExpenses(next).catch(() => { /* storage full or unavailable: keep the in-memory list */ });
   }, []);
 
-  const updateBudgets = useCallback((next: Budgets) => { setBudgets(next); saveBudgets(next); }, []);
+  const updateBudgets = useCallback((next: Budgets) => {
+    setBudgets(next);
+    saveBudgets(next).catch(() => { /* storage full or unavailable: keep the in-memory budgets */ });
+  }, []);
 
   const monthList = useMemo(() => sortNewestFirst(expensesInMonth(expenses, month)), [expenses, month]);
   const total = totalPiasters(monthList);
@@ -44,11 +47,11 @@ export default function App() {
 
       <ScrollView contentContainerStyle={styles.body}>
         <View style={styles.monthRow}>
-          <Pressable accessibilityLabel="الشهر السابق" onPress={() => setMonth(shiftMonth(month, -1))} style={styles.arrow}>
+          <Pressable accessibilityRole="button" focusable accessibilityLabel="الشهر السابق" onPress={() => setMonth(shiftMonth(month, -1))} style={styles.arrow}>
             <Text style={styles.arrowText}>›</Text>
           </Pressable>
           <Text style={styles.monthText}>{monthLabel(month)}</Text>
-          <Pressable accessibilityLabel="الشهر التالي" onPress={() => setMonth(shiftMonth(month, 1))} style={styles.arrow}>
+          <Pressable accessibilityRole="button" focusable accessibilityLabel="الشهر التالي" onPress={() => setMonth(shiftMonth(month, 1))} style={styles.arrow}>
             <Text style={styles.arrowText}>‹</Text>
           </Pressable>
         </View>
@@ -75,7 +78,7 @@ export default function App() {
         <View style={[styles.card, { marginTop: 12 }]}>
           <View style={styles.rowBetween}>
             <Text style={styles.cardTitle}>الميزانية الشهرية</Text>
-            <Pressable accessibilityLabel="تعديل الميزانية" onPress={() => setBudgetOpen(true)}>
+            <Pressable accessibilityRole="button" focusable accessibilityLabel="تعديل الميزانية" onPress={() => setBudgetOpen(true)}>
               <Text style={styles.link}>تعديل</Text>
             </Pressable>
           </View>
@@ -102,29 +105,41 @@ export default function App() {
 
         <Text style={styles.section}>العمليات</Text>
         {monthList.map((e) => (
-          <Pressable key={e.id} accessibilityLabel={`تعديل ${e.note || categoryById(e.category).label}`} onPress={() => setEditing(e)} style={styles.item}>
-            <View style={[styles.dot, { backgroundColor: categoryById(e.category).color }]} />
-            <View style={styles.itemText}>
-              <Text style={styles.itemNote}>{e.note || categoryById(e.category).label}</Text>
-              <Text style={styles.itemMeta}>{categoryById(e.category).label} · {e.date}</Text>
-            </View>
-            <Text style={styles.itemAmount}>{formatEGP(e.piasters)}</Text>
-            <Pressable accessibilityLabel="حذف" onPress={() => update(expenses.filter((x) => x.id !== e.id))} style={styles.del}>
+          <View key={e.id} style={styles.item}>
+            <Pressable
+              accessibilityRole="button"
+              focusable
+              accessibilityLabel={`تعديل ${e.note || categoryById(e.category).label}`}
+              onPress={() => setEditing(e)}
+              style={styles.itemMain}>
+              <View style={[styles.dot, { backgroundColor: categoryById(e.category).color }]} />
+              <View style={styles.itemText}>
+                <Text style={styles.itemNote}>{e.note || categoryById(e.category).label}</Text>
+                <Text style={styles.itemMeta}>{categoryById(e.category).label} · {formatDate(e.date)}</Text>
+              </View>
+              <Text style={styles.itemAmount}>{formatEGP(e.piasters)}</Text>
+            </Pressable>
+            <Pressable
+              accessibilityRole="button"
+              focusable
+              accessibilityLabel={`حذف ${e.note || categoryById(e.category).label}`}
+              onPress={() => update(expenses.filter((x) => x.id !== e.id))}
+              style={styles.del}>
               <Text style={styles.delText}>حذف</Text>
             </Pressable>
-          </Pressable>
+          </View>
         ))}
         {ready && expenses.length === 0 && (
           <View style={styles.empty}>
             <Text style={styles.muted}>لم تسجل أي مصروف بعد. اضغط + لإضافة أول مصروف.</Text>
-            <Pressable style={styles.secondary} onPress={() => { update(demoExpenses()); updateBudgets({ ...demoBudgets }); }}>
+            <Pressable accessibilityRole="button" focusable style={styles.secondary} onPress={() => { update(demoExpenses()); updateBudgets({ ...demoBudgets }); }}>
               <Text style={styles.secondaryText}>جرّب ببيانات تجريبية</Text>
             </Pressable>
           </View>
         )}
       </ScrollView>
 
-      <Pressable accessibilityLabel="إضافة مصروف" style={styles.fab} onPress={() => setEditing('new')}>
+      <Pressable accessibilityRole="button" focusable accessibilityLabel="إضافة مصروف" style={styles.fab} onPress={() => setEditing('new')}>
         <Text style={styles.fabText}>+</Text>
       </Pressable>
 
@@ -170,7 +185,14 @@ function AddSheet({ initial, onClose, onSave }: { initial: Expense | null; onClo
         <Text style={styles.label}>التصنيف</Text>
         <View style={styles.chips}>
           {CATEGORIES.map((c) => (
-            <Pressable key={c.id} onPress={() => setCategory(c.id)} style={[styles.chip, category === c.id && { backgroundColor: c.color }]}>
+            <Pressable
+              key={c.id}
+              accessibilityRole="button"
+              focusable
+              accessibilityState={{ selected: category === c.id }}
+              accessibilityLabel={c.label}
+              onPress={() => setCategory(c.id)}
+              style={[styles.chip, category === c.id && { backgroundColor: c.color }]}>
               <Text style={[styles.chipText, category === c.id && { color: '#fff' }]}>{c.label}</Text>
             </Pressable>
           ))}
@@ -178,8 +200,13 @@ function AddSheet({ initial, onClose, onSave }: { initial: Expense | null; onClo
         <Text style={styles.label}>ملاحظة (اختياري)</Text>
         <TextInput style={styles.input} value={note} onChangeText={setNote} placeholder="مثال: غداء" />
         <View style={styles.sheetActions}>
-          <Pressable style={[styles.primary, piasters === null && styles.disabled]} disabled={piasters === null}
-            onPress={() => piasters !== null && onSave({ id: initial?.id ?? String(Date.now()), piasters, category, note: note.trim(), date: initial?.date ?? todayISO() })}>
+          <Pressable
+            accessibilityRole="button"
+            focusable
+            accessibilityState={{ disabled: piasters === null }}
+            style={[styles.primary, piasters === null && styles.disabled]}
+            disabled={piasters === null}
+            onPress={() => piasters !== null && onSave({ id: initial?.id ?? newExpenseId(), piasters, category, note: note.trim(), date: initial?.date ?? todayISO() })}>
             <Text style={styles.primaryText}>حفظ</Text>
           </Pressable>
           <Pressable style={styles.secondary} onPress={onClose}>
@@ -189,6 +216,13 @@ function AddSheet({ initial, onClose, onSave }: { initial: Expense | null; onClo
       </View>
     </View>
   );
+}
+
+let idCounter = 0;
+/** Unique id for a new expense. Date.now() alone can repeat when two saves land in the same millisecond. */
+function newExpenseId(): string {
+  idCounter += 1;
+  return `${Date.now().toString(36)}-${idCounter.toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
 }
 
 function piastersToInput(p: number): string {
@@ -228,6 +262,9 @@ function BudgetSheet({ budgets, onClose, onSave }: { budgets: Budgets; onClose: 
         {anyInvalid && <Text style={styles.error}>تأكد أن كل المبالغ أرقام صحيحة</Text>}
         <View style={styles.sheetActions}>
           <Pressable
+            accessibilityRole="button"
+            focusable
+            accessibilityState={{ disabled: anyInvalid }}
             style={[styles.primary, anyInvalid && styles.disabled]}
             disabled={anyInvalid}
             onPress={() => {
@@ -237,7 +274,7 @@ function BudgetSheet({ budgets, onClose, onSave }: { budgets: Budgets; onClose: 
             }}>
             <Text style={styles.primaryText}>حفظ</Text>
           </Pressable>
-          <Pressable style={styles.secondary} onPress={onClose}>
+          <Pressable accessibilityRole="button" focusable style={styles.secondary} onPress={onClose}>
             <Text style={styles.secondaryText}>إلغاء</Text>
           </Pressable>
         </View>
@@ -251,7 +288,7 @@ const styles = StyleSheet.create({
   header: { backgroundColor: theme.accent, paddingHorizontal: 20, paddingTop: 36, paddingBottom: 18 },
   title: { color: '#fff', fontSize: 26, fontWeight: '700', textAlign: 'right' },
   subtitle: { color: '#d5efec', fontSize: 14, marginTop: 2, textAlign: 'right' },
-  body: { padding: 16, paddingBottom: 110 },
+  body: { padding: 16, paddingBottom: 130 },
   monthRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12 },
   monthText: { fontSize: 18, fontWeight: '600', color: theme.ink },
   arrow: { width: 40, height: 40, borderRadius: 20, backgroundColor: theme.card, alignItems: 'center', justifyContent: 'center' },
@@ -277,6 +314,7 @@ const styles = StyleSheet.create({
   smallInput: { width: 120, borderWidth: 2, borderColor: theme.line, borderRadius: 10, padding: 7, fontSize: 16, textAlign: 'right', color: theme.ink },
   section: { fontSize: 15, fontWeight: '600', color: theme.muted, marginTop: 20, marginBottom: 8, textAlign: 'right' },
   item: { flexDirection: 'row', alignItems: 'center', backgroundColor: theme.card, borderRadius: 12, padding: 12, marginBottom: 8 },
+  itemMain: { flexDirection: 'row', alignItems: 'center', flex: 1 },
   itemText: { flex: 1 },
   itemNote: { fontSize: 15, color: theme.ink, textAlign: 'right' },
   itemMeta: { fontSize: 12, color: theme.muted, marginTop: 2, textAlign: 'right' },
@@ -285,7 +323,7 @@ const styles = StyleSheet.create({
   delText: { color: theme.danger, fontSize: 13 },
   muted: { color: theme.muted, textAlign: 'right', marginTop: 6 },
   empty: { alignItems: 'center', paddingVertical: 24, gap: 12 },
-  fab: { position: 'absolute', bottom: 24, left: 24, width: 60, height: 60, borderRadius: 30, backgroundColor: theme.accent, alignItems: 'center', justifyContent: 'center', elevation: 5, shadowColor: '#000', shadowOpacity: 0.25, shadowRadius: 6, shadowOffset: { width: 0, height: 3 } },
+  fab: { position: 'absolute', bottom: 24, right: 24, width: 60, height: 60, borderRadius: 30, backgroundColor: theme.accent, alignItems: 'center', justifyContent: 'center', elevation: 5, shadowColor: '#000', shadowOpacity: 0.25, shadowRadius: 6, shadowOffset: { width: 0, height: 3 } },
   fabText: { color: '#fff', fontSize: 34, marginTop: -3 },
   overlay: { position: 'absolute', top: 0, bottom: 0, left: 0, right: 0, backgroundColor: 'rgba(20,33,43,0.45)', justifyContent: 'flex-end' },
   sheet: { backgroundColor: theme.card, borderTopLeftRadius: 20, borderTopRightRadius: 20, padding: 20, paddingBottom: 28 },

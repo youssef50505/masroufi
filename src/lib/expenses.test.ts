@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   parseAmountToPiasters, formatEGP, totalsByCategory, totalPiasters, expensesInMonth,
-  shiftMonth, monthLabel, sanitizeExpenses, sortNewestFirst, todayISO, type Expense,
+  shiftMonth, monthLabel, sanitizeExpenses, sortNewestFirst, todayISO, monthKey, formatDate, type Expense,
 } from './expenses.ts';
 
 const e = (id: string, piasters: number, category: Expense['category'], date: string): Expense => ({ id, piasters, category, note: '', date });
@@ -100,4 +100,62 @@ test('updateExpense replaces by id and keeps order', () => {
   const out = updateExpense([a, b], { ...a, piasters: 999, note: 'x' });
   assert.deepEqual(out.map((x) => [x.id, x.piasters]), [['a', 999], ['b', 200]]);
   assert.deepEqual(updateExpense([a, b], e('zzz', 1, 'food', '2026-12-01')), [a, b]);
+});
+
+import { demoBudgets, demoExpenses } from './demo.ts';
+
+test('parseAmountToPiasters handles separators and rejects overflow', () => {
+  assert.equal(parseAmountToPiasters('1,250.75'), 125075);
+  assert.equal(parseAmountToPiasters('1,250,000'), 125000000);
+  assert.equal(parseAmountToPiasters('١٢٥٫٥'), 12550);
+  assert.equal(parseAmountToPiasters('999999999999999999999'), null);
+  assert.equal(parseAmountToPiasters('.'), null);
+});
+
+test('formatEGP keeps paasters exact and pads the fraction', () => {
+  assert.equal(formatEGP(0), '0 ج.م');
+  assert.equal(formatEGP(100), '1 ج.م');
+  assert.equal(formatEGP(105), '1.05 ج.م');
+  assert.equal(formatEGP(-150), '-1.50 ج.م');
+});
+
+test('shiftMonth crosses years in both directions', () => {
+  assert.equal(shiftMonth('2026-01', -1), '2025-12');
+  assert.equal(shiftMonth('2026-12', 13), '2028-01');
+  assert.equal(shiftMonth('2026-06', -18), '2024-12');
+});
+
+test('sanitizeBudgets drops unknown keys and bad values', () => {
+  assert.deepEqual(sanitizeBudgets({ food: 1000, nope: 500, bills: -3, fun: 'x', health: 1.5 }), { food: 1000 });
+  assert.deepEqual(sanitizeBudgets(null), {});
+  assert.deepEqual(sanitizeBudgets([]), {});
+});
+
+test('updateExpense replaces in place and ignores unknown ids', () => {
+  const list = [e('a', 100, 'food', '2026-12-01'), e('b', 200, 'bills', '2026-12-02')];
+  const out = updateExpense(list, { ...list[0], piasters: 999 });
+  assert.deepEqual(out.map((x) => x.piasters), [999, 200]);
+  assert.equal(out[1], list[1], 'other rows keep their identity');
+  assert.deepEqual(updateExpense(list, e('zz', 1, 'fun', '2026-12-03')), list);
+});
+
+test('budget status at exactly the limit is warn, above it is over', () => {
+  const list = [e('1', 10000, 'food', '2026-12-01')];
+  assert.equal(budgetStatuses(list, { food: 10000 })[0].state, 'warn');
+  assert.equal(budgetStatuses([e('1', 10001, 'food', '2026-12-01')], { food: 10000 })[0].state, 'over');
+  assert.equal(budgetStatuses(list, { food: 0 }).length, 0);
+});
+
+test('demo data stays inside the current month and is valid', () => {
+  const today = new Date(2026, 11, 20);
+  const rows = demoExpenses(today);
+  assert.ok(rows.length >= 5);
+  assert.deepEqual(sanitizeExpenses(rows), rows);
+  assert.ok(rows.every((r) => monthKey(r.date) === '2026-12'));
+  assert.ok(Object.keys(demoBudgets).length > 0);
+});
+
+test('formatDate renders an ISO date as dd/mm/yyyy', () => {
+  assert.equal(formatDate('2026-12-08'), '08/12/2026');
+  assert.equal(formatDate('2026-01-31'), '31/01/2026');
 });

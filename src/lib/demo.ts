@@ -1,4 +1,4 @@
-import { type Expense, type CategoryId } from './expenses';
+import type { Expense, CategoryId } from './expenses';
 
 /** Sample data so a new user can see the app working. Dates are relative to `today`. */
 export function demoExpenses(today: Date = new Date()): Expense[] {
