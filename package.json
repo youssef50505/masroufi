@@ -1,6 +1,8 @@
 {
   "name": "masroufi",
   "version": "1.0.0",
+  "author": "Youssef Hassan (https://github.com/youssef50505)",
+  "license": "MIT",
   "main": "index.ts",
   "dependencies": {
     "@expo/metro-runtime": "~58.0.18",
